@@ -160,7 +160,7 @@
         <select id="preset"><option value="">Choose…</option>${presets}</select>
         <details class="scan">
           <summary>Get the exact numbers with a one-line scan</summary>
-          <p>Run one command and paste the line it prints. It only reads memory and graphics card details, and nothing is uploaded: you can read the whole command first.</p>
+          <p id="scan-how">Run one command and paste the line it prints. It only reads memory and graphics card details, and nothing is uploaded: you can read the whole command first.</p>
           <div class="os-tabs" role="tablist">
             <button role="tab" data-os="win" aria-selected="true">Windows</button>
             <button role="tab" data-os="mac" aria-selected="false">Mac</button>
@@ -176,7 +176,7 @@
     </section>`;
   }
   const SCAN = {
-    win: `powershell -NoProfile -Command "$r=[math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB);try{$n=(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits) -split ',';$g=$n[0].Trim();$v=[math]::Round([int]$n[1]/1024)}catch{$c=Get-CimInstance Win32_VideoController|Select-Object -First 1;$g=$c.Name;$v=[math]::Round($c.AdapterRAM/1GB)};Write-Output ('FTG1;ram='+$r+';vram='+$v+';gpu='+$g+';os=win')"`,
+    win: `$r=[math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB);$g='';$v=0;try{$n=(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits -i 0) -split ',';$g=$n[0].Trim();$v=[math]::Round([int]$n[1]/1024)}catch{$c=Get-CimInstance Win32_VideoController|Sort-Object AdapterRAM -Descending|Select-Object -First 1;$g=$c.Name;$v=[math]::Round($c.AdapterRAM/1GB)};"FTG1;ram=$r;vram=$v;gpu=$g;os=win"`,
     mac: `echo "FTG1;ram=$(( $(sysctl -n hw.memsize) / 1073741824 ));vram=0;gpu=$(sysctl -n machdep.cpu.brand_string);os=mac"`,
     linux: `echo "FTG1;ram=$(free -g | awk '/Mem:/{print $2+1}');vram=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | awk '{print int($1/1024)}');gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1);os=linux"`,
   };
@@ -191,6 +191,7 @@
     let os = /Mac/.test(navigator.platform) ? "mac" : /Linux/.test(navigator.platform) ? "linux" : "win";
     const showOs = () => {
       cmd.textContent = SCAN[os];
+      $("#scan-how").textContent = (os === "win" ? "Open PowerShell (Start menu, type PowerShell), paste this and press Enter. " : "Open Terminal, paste this and press Enter. ") + "It only reads your memory and graphics card details, and nothing is uploaded: you can read the whole command first. Then paste the line it prints below.";
       document.querySelectorAll(".os-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.os === os)));
     };
     document.querySelectorAll(".os-tabs button").forEach((b) => b.addEventListener("click", () => { os = b.dataset.os; showOs(); }));
